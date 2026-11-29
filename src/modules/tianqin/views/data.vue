@@ -537,22 +537,20 @@ const TradeSettingsPanel = defineComponent({
 							标记已入场
 						</el-button>
 					)}
-					{evalResult.value.level === 'hold' && (
-						<el-button
-							type="danger"
-							size="small"
-							onClick={() => {
-								skipWatch = true;
-								Object.assign(settings, blankTradeSettings());
-								nextTick(() => {
-									skipWatch = false;
-									save();
-								});
-							}}
-						>
-							标记已离场（复位）
-						</el-button>
-					)}
+					<el-button
+						type="danger"
+						size="small"
+						onClick={() => {
+							skipWatch = true;
+							Object.assign(settings, blankTradeSettings());
+							nextTick(() => {
+								skipWatch = false;
+								save();
+							});
+						}}
+					>
+						清空设置（复位）
+					</el-button>
 				</div>
 			</div>
 		);
