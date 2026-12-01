@@ -847,6 +847,78 @@ declare namespace Eps {
 		[key: string]: any;
 	}
 
+	interface TianqinCalendarEntity {
+		/**
+		 * ID
+		 */
+		id?: number;
+
+		/**
+		 * 标题
+		 */
+		title?: string;
+
+		/**
+		 * 开始日期，格式 YYYY-MM-DD
+		 */
+		startDate?: string;
+
+		/**
+		 * 结束日期，格式 YYYY-MM-DD
+		 */
+		endDate?: string;
+
+		/**
+		 * 开始时间，格式 HH:mm
+		 */
+		startTime?: string;
+
+		/**
+		 * 结束时间，格式 HH:mm
+		 */
+		endTime?: string;
+
+		/**
+		 * 是否全天（0否/1是）
+		 */
+		allDay?: number;
+
+		/**
+		 * 分类：work工作/life生活/study学习/other其他
+		 */
+		category?: string;
+
+		/**
+		 * 优先级：high高/mid中/low低
+		 */
+		priority?: string;
+
+		/**
+		 * 是否完成（0未完成/1已完成）
+		 */
+		done?: number;
+
+		/**
+		 * 备注
+		 */
+		remark?: string;
+
+		/**
+		 * 创建时间
+		 */
+		createTime?: string;
+
+		/**
+		 * 更新时间
+		 */
+		updateTime?: string;
+
+		/**
+		 * 任意键值
+		 */
+		[key: string]: any;
+	}
+
 	interface TianqinDataEntity {
 		/**
 		 * ID
@@ -1325,6 +1397,11 @@ declare namespace Eps {
 	interface TianqinTrendPageResponse {
 		pagination: PagePagination;
 		list: TianqinTrendEntity[];
+	}
+
+	interface TianqinCalendarPageResponse {
+		pagination: PagePagination;
+		list: TianqinCalendarEntity[];
 	}
 
 	interface UserAddressPageResponse {
@@ -2503,6 +2580,64 @@ declare namespace Eps {
 		request: Request;
 	}
 
+	interface TianqinCalendar {
+		/**
+		 * 修改
+		 */
+		update(data?: any): Promise<any>;
+
+		/**
+		 * 删除
+		 */
+		delete(data?: any): Promise<any>;
+
+		/**
+		 * 单个信息
+		 */
+		info(data?: any): Promise<TianqinCalendarEntity>;
+
+		/**
+		 * 列表查询
+		 */
+		list(data?: any): Promise<TianqinCalendarEntity[]>;
+
+		/**
+		 * 分页查询
+		 */
+		page(data?: any): Promise<TianqinCalendarPageResponse>;
+
+		/**
+		 * 新增
+		 */
+		add(data?: any): Promise<any>;
+
+		/**
+		 * 权限标识
+		 */
+		permission: {
+			update: string;
+			delete: string;
+			info: string;
+			list: string;
+			page: string;
+			add: string;
+		};
+
+		/**
+		 * 权限状态
+		 */
+		_permission: {
+			update: boolean;
+			delete: boolean;
+			info: boolean;
+			list: boolean;
+			page: boolean;
+			add: boolean;
+		};
+
+		request: Request;
+	}
+
 	interface UserAddress {
 		/**
 		 * 删除
@@ -2655,7 +2790,12 @@ declare namespace Eps {
 		recycle: { data: RecycleData };
 		space: { info: SpaceInfo; type: SpaceType };
 		task: { info: TaskInfo };
-		tianqin: { data: TianqinData; note: TianqinNote; trend: TianqinTrend };
+		tianqin: {
+			data: TianqinData;
+			note: TianqinNote;
+			trend: TianqinTrend;
+			calendar: TianqinCalendar;
+		};
 		user: { address: UserAddress; info: UserInfo };
 	};
 }
