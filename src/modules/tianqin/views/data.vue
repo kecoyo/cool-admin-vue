@@ -240,32 +240,42 @@ const Table = useTable({
 			fixed: true
 		},
 		{
-			label: t('合约代码'),
-			prop: 'contractCode',
+			label: t('主力合约'),
 			minWidth: 100,
 			align: 'left',
-			fixed: true
-		},
-		{
-			label: t('合约名称'),
-			prop: 'contractName',
-			minWidth: 120,
-			align: 'left',
+			render: (row, column, value, index) => {
+				return (
+					<div>
+						<div>
+							<el-text size="large">{row.name}</el-text>
+						</div>
+						<el-text type="info">{row.contractCode}</el-text>
+					</div>
+				);
+			},
 			fixed: true
 		},
 		{
 			label: t('更新时间'),
 			prop: 'updateTime',
-			minWidth: 160
-		},
-		{
-			label: t('当前价格'),
-			prop: 'price',
+			align: 'left',
 			minWidth: 100
 		},
+		// {
+		// 	label: t('当前价格'),
+		// 	prop: 'price',
+		// 	minWidth: 100
+		// },
 		{
 			label: t('周趋势'),
 			prop: 'weekTrendDirection',
+			minWidth: 100,
+			dict: longShortDict,
+			sortable: 'desc'
+		},
+		{
+			label: t('周趋势2'),
+			prop: 'weekTrendDirection2',
 			minWidth: 100,
 			dict: longShortDict,
 			sortable: 'desc'
@@ -278,8 +288,22 @@ const Table = useTable({
 			sortable: 'desc'
 		},
 		{
+			label: t('周KDJ'),
+			prop: 'weekKdjSignal',
+			minWidth: 100,
+			dict: kdjSignalDict,
+			sortable: 'desc'
+		},
+		{
 			label: t('日趋势'),
 			prop: 'dayTrendDirection',
+			minWidth: 100,
+			dict: longShortDict,
+			sortable: 'desc'
+		},
+		{
+			label: t('日趋势2'),
+			prop: 'dayTrendDirection2',
 			minWidth: 100,
 			dict: longShortDict,
 			sortable: 'desc'
@@ -289,6 +313,13 @@ const Table = useTable({
 			prop: 'dayTrendState',
 			minWidth: 100,
 			dict: trendStateDict,
+			sortable: 'desc'
+		},
+		{
+			label: t('日KDJ'),
+			prop: 'dayKdjSignal',
+			minWidth: 100,
+			dict: kdjSignalDict,
 			sortable: 'desc'
 		},
 		{
@@ -314,20 +345,6 @@ const Table = useTable({
 					popover: true
 				}
 			},
-			sortable: 'desc'
-		},
-		{
-			label: t('周KDJ'),
-			prop: 'weekKdjSignal',
-			minWidth: 100,
-			dict: kdjSignalDict,
-			sortable: 'desc'
-		},
-		{
-			label: t('日KDJ'),
-			prop: 'dayKdjSignal',
-			minWidth: 100,
-			dict: kdjSignalDict,
 			sortable: 'desc'
 		},
 		{

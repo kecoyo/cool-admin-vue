@@ -904,6 +904,11 @@ declare namespace Eps {
 		weekTrendState?: string;
 
 		/**
+		 * 周趋势方向2
+		 */
+		weekTrendDirection2?: string;
+
+		/**
 		 * 周KDJ信号
 		 */
 		weekKdjSignal?: string;
@@ -932,6 +937,11 @@ declare namespace Eps {
 		 * 日当前状态
 		 */
 		dayTrendState?: string;
+
+		/**
+		 * 日趋势方向2
+		 */
+		dayTrendDirection2?: string;
 
 		/**
 		 * 日KDJ信号
