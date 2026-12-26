@@ -90,18 +90,16 @@ import {
 	useFilterCache
 } from '../utils';
 import {
-	SIGNALS,
+	ENTRY_SIGNALS,
 	emaOptions,
 	blankTradeSettings,
 	normalizeTradeSettings,
 	evaluate,
 	formatAdvice,
 	byDir,
-	INBAND_TEXT,
-	T60BREAK_TEXT,
-	T60CONFIRM_TEXT,
-	CCI60_TEXT,
-	SHORT_TEXT,
+	STEP2_TITLE,
+	STEP2_HINT,
+	RSI50_TEXT,
 	type TradeSettings
 } from '../utils/trade-settings';
 
@@ -267,43 +265,15 @@ const Table = useTable({
 		// 	minWidth: 100
 		// },
 		{
-			label: t('周趋势'),
-			prop: 'weekTrendDirection',
+			label: t('趋势方向'),
+			prop: 'dayTrendDirection2',
 			minWidth: 100,
 			dict: longShortDict,
-			sortable: 'desc'
-		},
-		{
-			label: t('周趋势2'),
-			prop: 'weekTrendDirection2',
-			minWidth: 100,
-			dict: longShortDict,
-			sortable: 'desc'
-		},
-		{
-			label: t('周状态'),
-			prop: 'weekTrendState',
-			minWidth: 100,
-			dict: trendStateDict,
-			sortable: 'desc'
-		},
-		{
-			label: t('周KDJ'),
-			prop: 'weekKdjSignal',
-			minWidth: 100,
-			dict: kdjSignalDict,
 			sortable: 'desc'
 		},
 		{
 			label: t('日趋势'),
 			prop: 'dayTrendDirection',
-			minWidth: 100,
-			dict: longShortDict,
-			sortable: 'desc'
-		},
-		{
-			label: t('日趋势2'),
-			prop: 'dayTrendDirection2',
 			minWidth: 100,
 			dict: longShortDict,
 			sortable: 'desc'
@@ -320,6 +290,12 @@ const Table = useTable({
 			prop: 'dayKdjSignal',
 			minWidth: 100,
 			dict: kdjSignalDict,
+			sortable: 'desc'
+		},
+		{
+			label: t('日RSI'),
+			prop: 'dayRsiValue',
+			minWidth: 100,
 			sortable: 'desc'
 		},
 		{
@@ -345,6 +321,27 @@ const Table = useTable({
 					popover: true
 				}
 			},
+			sortable: 'desc'
+		},
+		{
+			label: t('周趋势'),
+			prop: 'weekTrendDirection',
+			minWidth: 100,
+			dict: longShortDict,
+			sortable: 'desc'
+		},
+		{
+			label: t('周状态'),
+			prop: 'weekTrendState',
+			minWidth: 100,
+			dict: trendStateDict,
+			sortable: 'desc'
+		},
+		{
+			label: t('周KDJ'),
+			prop: 'weekKdjSignal',
+			minWidth: 100,
+			dict: kdjSignalDict,
 			sortable: 'desc'
 		},
 		{
@@ -436,38 +433,23 @@ const TradeSettingsPanel = defineComponent({
 								<span>{o.label}</span>
 							</label>
 						))}
-						<p class="ts-hint">趋势由 EMA60 斜率单独决定；±2% 是「假破位容忍带」。</p>
+						<p class="ts-hint">
+							主图看 MA20、MA60。价格站上 MA20，且 MA20 在 MA60
+							上方，才算多头环境。空头反过来。
+						</p>
 					</div>
 
-					{/* 第2步 等回调 */}
+					{/* 第2步 等回调/反弹 */}
 					<div class="ts-step">
 						<h3>
-							<i>2</i>等回调
+							<i>2</i>
+							{byDir(STEP2_TITLE, dir.value)}
 						</h3>
-						<div class="ts-sub-label">回调到位：① 或 ② 满足任一即可</div>
 						<label class="ts-opt">
-							<el-checkbox v-model={settings.inBand} />
-							<span>① {byDir(INBAND_TEXT, dir.value)}</span>
+							<el-checkbox v-model={settings.rsi50} />
+							<span>{byDir(RSI50_TEXT, dir.value)}</span>
 						</label>
-						<div class="ts-field">
-							<label>回撤比例</label>
-							<el-input
-								v-model={settings.retrace}
-								type="number"
-								step="0.1"
-								min="0"
-								max="100"
-								placeholder="38.2"
-							/>
-						</div>
-						<label class="ts-opt">
-							<el-checkbox v-model={settings.cci60} />
-							<span>② {byDir(CCI60_TEXT, dir.value)}</span>
-						</label>
-						<p class="ts-hint">
-							① 或 ② 满足任一 → 回调到位；回撤是质量校验（20%~61.8% 可接受，38.2%~50%
-							最佳）。
-						</p>
+						<p class="ts-hint">{byDir(STEP2_HINT, dir.value)}</p>
 					</div>
 
 					{/* 第3步 找机会入场 */}
@@ -475,29 +457,17 @@ const TradeSettingsPanel = defineComponent({
 						<h3>
 							<i>3</i>找机会入场
 						</h3>
-						<div class="ts-sub-label">① 信号池（≥2 项）</div>
-						{SIGNALS.map(s => (
+						{ENTRY_SIGNALS.map(s => (
 							<label class="ts-opt">
-								<el-checkbox v-model={settings.signals[s[0]]} />
+								<el-checkbox v-model={settings.entry[s.key]} />
 								<span>
-									<b>{s[1]}</b>{' '}
-									<span class="ts-tick">
-										{dir.value === 'short' ? (SHORT_TEXT as any)[s[0]] : s[2]}
-									</span>
+									<b>{s.label}</b>{' '}
+									<span class="ts-tick">{byDir(s.text, dir.value)}</span>
 								</span>
 							</label>
 						))}
-						<div class="ts-sub-label">② 60分钟扳机</div>
-						<label class="ts-opt">
-							<el-checkbox v-model={settings.t60break} />
-							<span>{byDir(T60BREAK_TEXT, dir.value)}</span>
-						</label>
-						<label class="ts-opt">
-							<el-checkbox v-model={settings.t60wobv} />
-							<span>{byDir(T60CONFIRM_TEXT, dir.value)}</span>
-						</label>
 						<p class="ts-hint">
-							两条都满足，入场时机才算成立；等 60分钟K线收盘确认，不盘中抢跑。
+							五条都满足，入场时机才算成立；等 60分钟K线收盘确认，不盘中抢跑。
 						</p>
 					</div>
 				</div>

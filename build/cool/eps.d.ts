@@ -969,6 +969,11 @@ declare namespace Eps {
 		dayCciValue?: number;
 
 		/**
+		 * 日RSI值
+		 */
+		dayRsiValue?: number;
+
+		/**
 		 * 小时趋势方向
 		 */
 		hourTrendDirection?: string;
