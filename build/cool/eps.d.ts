@@ -874,6 +874,11 @@ declare namespace Eps {
 		remark?: string;
 
 		/**
+		 * 行情最新时间
+		 */
+		marketTime?: string;
+
+		/**
 		 * 主力合约代码
 		 */
 		mainSymbol?: string;
@@ -972,6 +977,11 @@ declare namespace Eps {
 		 * 日RSI值
 		 */
 		dayRsiValue?: number;
+
+		/**
+		 * 日RSI穿越50（up/down）
+		 */
+		dayRsiCross?: string;
 
 		/**
 		 * 小时趋势方向
@@ -2376,11 +2386,6 @@ declare namespace Eps {
 		startTask(data?: any): Promise<any>;
 
 		/**
-		 * 导出策略文件
-		 */
-		export(data?: any): Promise<any>;
-
-		/**
 		 * 修改
 		 */
 		update(data?: any): Promise<any>;
@@ -2403,21 +2408,13 @@ declare namespace Eps {
 		/**
 		 * 权限标识
 		 */
-		permission: {
-			startTask: string;
-			export: string;
-			update: string;
-			info: string;
-			list: string;
-			page: string;
-		};
+		permission: { startTask: string; update: string; info: string; list: string; page: string };
 
 		/**
 		 * 权限状态
 		 */
 		_permission: {
 			startTask: boolean;
-			export: boolean;
 			update: boolean;
 			info: boolean;
 			list: boolean;

@@ -5,11 +5,11 @@
 				<cl-svg name="icon-task" class="mr-[5px]" />
 				{{ $t('启动更新任务') }}
 			</el-button>
-			<el-button type="success" :loading="exporting" @click="onExport">
-				<cl-svg name="export" class="mr-[5px]" />
-				{{ $t('导出') }}
-			</el-button>
+			<el-text v-if="latestMarketTime" type="info" class="ml-3">
+				{{ $t('行情时间') }}：{{ latestMarketTime }}
+			</el-text>
 			<cl-flex1 />
+			<!--
 			<cl-filter :label="$t('周趋势')">
 				<cl-select
 					v-model="weekTrendDirection"
@@ -26,6 +26,7 @@
 					:width="120"
 				/>
 			</cl-filter>
+			-->
 			<cl-filter :label="$t('日趋势')">
 				<cl-select
 					v-model="dayTrendDirection"
@@ -78,7 +79,6 @@ import { ref, reactive, nextTick, defineComponent, computed, watch } from 'vue';
 import { useCrud, useTable, useUpsert } from '@cool-vue/crud';
 import { useCool } from '/@/cool';
 import { useI18n } from 'vue-i18n';
-import { ElMessage } from 'element-plus';
 import dayjs from 'dayjs';
 import {
 	statusOptions,
@@ -114,78 +114,10 @@ const options = reactive({
 });
 
 // 参数
-const weekTrendDirection = ref('');
-const weekTrendState = ref('');
 const dayTrendDirection = ref('多头');
 const dayTrendState = ref('');
 const hourTrendDirection = ref('多头');
 const status = ref(1);
-
-// 导出
-const exporting = ref(false);
-
-async function onExport() {
-	if (exporting.value) return;
-
-	exporting.value = true;
-
-	try {
-		// 获取列表当前的过滤参数（含分页、搜索关键字、筛选条件、排序等）
-		const params = Crud.value?.getParams() || {};
-
-		// 导出主要趋势数据
-		const res = await service.tianqin.data.request({
-			url: '/export',
-			method: 'POST',
-			responseType: 'blob',
-			data: {
-				weekTrendDirection: weekTrendDirection.value,
-				weekTrendState: weekTrendState.value,
-				dayTrendDirection: dayTrendDirection.value,
-				dayTrendState: dayTrendState.value,
-				hourTrendDirection: hourTrendDirection.value,
-				status: status.value
-			}
-		});
-
-		// 从响应头获取文件名
-		const disposition = (res as any)?.headers?.['content-disposition'] || '';
-		let filename = `${t('数据')} ${dayjs().format('YYYY-MM-DD HH_mm_ss')}.zip`;
-
-		if (disposition) {
-			const match = disposition.match(/filename\*?=(?:UTF-8'')?(["']?)([^;"'\n]+)\1/i);
-			if (match) {
-				filename = decodeURIComponent(match[2]);
-			}
-		}
-
-		// 创建下载链接
-		const blob = res instanceof Blob ? res : new Blob([res as any]);
-		const url = URL.createObjectURL(blob);
-		const a = document.createElement('a');
-		a.href = url;
-		a.download = filename;
-		a.click();
-		URL.revokeObjectURL(url);
-
-		ElMessage.success(t('导出成功'));
-	} catch (err: any) {
-		// 处理blob类型的错误响应
-		if (err instanceof Blob) {
-			const text = await err.text();
-			try {
-				const json = JSON.parse(text);
-				ElMessage.error(json.message || t('导出失败'));
-			} catch {
-				ElMessage.error(t('导出失败'));
-			}
-		} else {
-			ElMessage.error(err?.message || t('导出失败'));
-		}
-	} finally {
-		exporting.value = false;
-	}
-}
 
 // 启动更新任务
 const { tasking, onStartTask } = useStartTask(() =>
@@ -198,8 +130,6 @@ const Crud = useCrud({
 	onRefresh(params, { next }) {
 		next({
 			...params,
-			weekTrendDirection: weekTrendDirection.value,
-			weekTrendState: weekTrendState.value,
 			dayTrendDirection: dayTrendDirection.value,
 			dayTrendState: dayTrendState.value,
 			hourTrendDirection: hourTrendDirection.value,
@@ -212,8 +142,6 @@ const Crud = useCrud({
 useFilterCache(
 	'data',
 	{
-		weekTrendDirection,
-		weekTrendState,
 		dayTrendDirection,
 		dayTrendState,
 		hourTrendDirection,
@@ -239,38 +167,23 @@ const Table = useTable({
 		},
 		{
 			label: t('主力合约'),
-			minWidth: 100,
+			minWidth: 150,
 			align: 'left',
 			render: (row, column, value, index) => {
 				return (
 					<div>
-						<div>
-							<el-text size="large">{row.name}</el-text>
-						</div>
-						<el-text type="info">{row.contractCode}</el-text>
+						<el-text>{row.name}</el-text>
+						<el-text type="info">({row.contractCode})</el-text>
 					</div>
 				);
 			},
 			fixed: true
-		},
-		{
-			label: t('更新时间'),
-			prop: 'updateTime',
-			align: 'left',
-			minWidth: 100
 		},
 		// {
 		// 	label: t('当前价格'),
 		// 	prop: 'price',
 		// 	minWidth: 100
 		// },
-		{
-			label: t('趋势方向'),
-			prop: 'dayTrendDirection2',
-			minWidth: 100,
-			dict: longShortDict,
-			sortable: 'desc'
-		},
 		{
 			label: t('日趋势'),
 			prop: 'dayTrendDirection',
@@ -293,10 +206,49 @@ const Table = useTable({
 			sortable: 'desc'
 		},
 		{
+			label: t('日趋势方向'),
+			prop: 'dayTrendDirection2',
+			minWidth: 100,
+			dict: longShortDict,
+			sortable: 'desc'
+		},
+		{
 			label: t('日RSI'),
 			prop: 'dayRsiValue',
 			minWidth: 100,
-			sortable: 'desc'
+			sortable: 'desc',
+			render: (row: any) => {
+				const rsi =
+					row.dayRsiValue == null || row.dayRsiValue === ''
+						? NaN
+						: Number(row.dayRsiValue);
+				const hit =
+					(row.dayTrendDirection2 === '多头' && rsi <= 50) ||
+					(row.dayTrendDirection2 === '空头' && rsi >= 50);
+				const cross = row.dayRsiCross;
+				if (cross === 'up' || cross === 'down') {
+					return (
+						<span>
+							<span class="font-bold underline text-purple-600">
+								{row.dayRsiValue}
+							</span>
+							<el-text
+								type={cross === 'up' ? 'danger' : 'success'}
+								class="font-bold ml-1"
+							>
+								{cross === 'up' ? '↑50' : '↓50'}
+							</el-text>
+						</span>
+					);
+				}
+				return hit ? (
+					<el-text type="warning" class="font-bold underline">
+						{row.dayRsiValue}
+					</el-text>
+				) : (
+					row.dayRsiValue
+				);
+			}
 		},
 		{
 			label: t('小时趋势'),
@@ -309,7 +261,23 @@ const Table = useTable({
 			label: t('小时CCI'),
 			prop: 'hourCciValue',
 			minWidth: 100,
-			sortable: 'desc'
+			sortable: 'desc',
+			render: (row: any) => {
+				const cci =
+					row.hourCciValue == null || row.hourCciValue === ''
+						? NaN
+						: Number(row.hourCciValue);
+				const hit =
+					(row.hourTrendDirection === '多头' && cci <= -100) ||
+					(row.hourTrendDirection === '空头' && cci >= 100);
+				return hit ? (
+					<el-text type="warning" class="font-bold underline">
+						{row.hourCciValue}
+					</el-text>
+				) : (
+					row.hourCciValue
+				);
+			}
 		},
 		{
 			label: t('备注'),
@@ -350,6 +318,17 @@ const Table = useTable({
 			buttons: ['edit']
 		}
 	]
+});
+
+// 按钮后显示列表中最新的行情时间
+const latestMarketTime = computed(() => {
+	const list = (Table.value?.data || []) as any[];
+	let latest = '';
+	for (const item of list) {
+		const t = item?.marketTime;
+		if (typeof t === 'string' && t > latest) latest = t;
+	}
+	return latest;
 });
 
 // 品种设置面板组件
