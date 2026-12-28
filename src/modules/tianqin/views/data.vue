@@ -9,7 +9,6 @@
 				{{ $t('行情时间') }}：{{ latestMarketTime }}
 			</el-text>
 			<cl-flex1 />
-			<!--
 			<cl-filter :label="$t('周趋势')">
 				<cl-select
 					v-model="weekTrendDirection"
@@ -26,7 +25,6 @@
 					:width="120"
 				/>
 			</cl-filter>
-			-->
 			<cl-filter :label="$t('日趋势')">
 				<cl-select
 					v-model="dayTrendDirection"
@@ -54,7 +52,7 @@
 			<cl-filter :label="$t('状态')">
 				<cl-select v-model="status" :options="options.status" prop="status" :width="120" />
 			</cl-filter>
-			<cl-search-key :placeholder="$t('搜索名称、keyName')" />
+			<!-- <cl-search-key :placeholder="$t('搜索名称、keyName')" /> -->
 		</cl-row>
 
 		<cl-row>
@@ -114,6 +112,8 @@ const options = reactive({
 });
 
 // 参数
+const weekTrendDirection = ref('');
+const weekTrendState = ref('');
 const dayTrendDirection = ref('多头');
 const dayTrendState = ref('');
 const hourTrendDirection = ref('多头');
@@ -130,6 +130,8 @@ const Crud = useCrud({
 	onRefresh(params, { next }) {
 		next({
 			...params,
+			weekTrendDirection: weekTrendDirection.value,
+			weekTrendState: weekTrendState.value,
 			dayTrendDirection: dayTrendDirection.value,
 			dayTrendState: dayTrendState.value,
 			hourTrendDirection: hourTrendDirection.value,
@@ -142,6 +144,8 @@ const Crud = useCrud({
 useFilterCache(
 	'data',
 	{
+		weekTrendDirection,
+		weekTrendState,
 		dayTrendDirection,
 		dayTrendState,
 		hourTrendDirection,

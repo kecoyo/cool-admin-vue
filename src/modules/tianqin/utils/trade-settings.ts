@@ -18,9 +18,9 @@ export const ENTRY_SIGNALS = [
 		key: 'kdj',
 		label: 'KDJ',
 		text: {
-			long: '高位死叉',
-			short: '低位金叉',
-			neutral: '高位死叉 / 低位金叉'
+			long: '低位金叉',
+			short: '高位死叉',
+			neutral: '低位金叉 / 高位死叉'
 		}
 	},
 	{
@@ -54,14 +54,14 @@ export const ENTRY_SIGNALS = [
 
 // 随方向变化的界面文案
 export const RSI50_TEXT = {
-	long: '等回调，RSI(14) 上穿到 50 上方',
-	short: '等反弹，RSI(14) 下穿到 50 下方',
+	long: '等回调，RSI(14) 下穿到 50 下方',
+	short: '等反弹，RSI(14) 上穿到 50 上方',
 	neutral: 'RSI(14) 上穿 / 下穿 50'
 };
 
 export const RSI50_MIN = {
-	long: 'RSI(14) 尚未上穿到 50 上方',
-	short: 'RSI(14) 尚未下穿到 50 下方',
+	long: 'RSI(14) 尚未下穿到 50 下方',
+	short: 'RSI(14) 尚未上穿到 50 上方',
 	neutral: 'RSI(14) 尚未穿越 50'
 };
 
@@ -73,8 +73,8 @@ export const STEP2_TITLE = {
 };
 
 export const STEP2_HINT = {
-	long: '回调到位：看 RSI(14)，上穿到 50 上方才算到位。',
-	short: '反弹到位：看 RSI(14)，下穿到 50 下方才算到位。',
+	long: '回调到位：看 RSI(14)，下穿到 50 下方才算到位。',
+	short: '反弹到位：看 RSI(14)，上穿到 50 上方才算到位。',
 	neutral: '回调/反弹到位：看 RSI(14)，穿越 50 才算到位。'
 };
 
