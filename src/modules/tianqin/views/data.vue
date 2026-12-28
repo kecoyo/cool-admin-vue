@@ -227,11 +227,20 @@ const Table = useTable({
 					(row.dayTrendDirection2 === '空头' && rsi >= 50);
 				const cross = row.dayRsiCross;
 				if (cross === 'up' || cross === 'down') {
+					const purple =
+						(row.dayTrendDirection2 === '多头' && cross === 'up') ||
+						(row.dayTrendDirection2 === '空头' && cross === 'down');
 					return (
 						<span>
-							<span class="font-bold underline text-purple-600">
-								{row.dayRsiValue}
-							</span>
+							{purple ? (
+								<span class="font-bold underline text-purple-600">
+									{row.dayRsiValue}
+								</span>
+							) : (
+								<el-text type="warning" class="font-bold underline">
+									{row.dayRsiValue}
+								</el-text>
+							)}
 							<el-text
 								type={cross === 'up' ? 'danger' : 'success'}
 								class="font-bold ml-1"
