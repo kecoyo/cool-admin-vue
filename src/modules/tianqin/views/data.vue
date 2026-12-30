@@ -293,8 +293,8 @@ const Table = useTable({
 			}
 		},
 		{
-			label: t('备注'),
-			prop: 'remark',
+			label: t('交易建议'),
+			prop: 'tradeAdvice',
 			minWidth: 180,
 			component: {
 				name: 'cl-code-json',
@@ -585,33 +585,23 @@ const Upsert = useUpsert({
 		done(data);
 	},
 
-	// 保存时：从 tradeSettings JSON 生成操作建议文本，存入 remark
+	// 保存时：从 tradeSettings JSON 生成交易建议存入 tradeAdvice，编辑框备注同步存入 remark
 	onSubmit(data, { next }) {
-		// 没有 tradeSettings 时清空 remark
-		if (!data.tradeSettings) {
-			data.remark = '';
-			next(data);
-			return;
-		}
-
-		// 从 tradeSettings JSON 生成操作建议
-		let remark = '';
-		try {
-			const settings = JSON.parse(data.tradeSettings);
-			if (settings) {
-				// 如果是空白设置，直接清空 remark
-				if (!settings.ema) {
-					data.remark = '';
-					next(data);
-					return;
+		let advice = '';
+		let note = '';
+		if (data.tradeSettings) {
+			try {
+				const settings = JSON.parse(data.tradeSettings);
+				if (settings && settings.ema) {
+					advice = formatAdvice(settings as TradeSettings);
+					note = settings.note || '';
 				}
-
-				remark = formatAdvice(settings as TradeSettings);
+			} catch {
+				// ignore
 			}
-		} catch {
-			// ignore
 		}
-		data.remark = remark;
+		data.tradeAdvice = advice;
+		data.remark = note;
 
 		next(data);
 	}

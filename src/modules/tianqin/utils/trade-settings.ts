@@ -205,7 +205,7 @@ export function evaluate(it: TradeSettings): EvaluateResult {
 }
 
 /**
- * 将操作建议结果格式化为文本（存入 remark 字段）
+ * 将操作建议结果格式化为文本（存入 tradeAdvice 字段）
  */
 export function formatAdvice(it: TradeSettings): string {
 	const r = evaluate(it);
@@ -221,9 +221,6 @@ export function formatAdvice(it: TradeSettings): string {
 		text += '执行：一次性进场，仓位/止损/出场由量化软件管理\n';
 	} else if (r.level === 'hold') {
 		text += '状态：持仓中，仓位/止损/出场由量化软件管理\n';
-	}
-	if (it.note?.trim()) {
-		text += `备注：${it.note.trim()}\n`;
 	}
 	return text.trim();
 }

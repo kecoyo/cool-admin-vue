@@ -999,6 +999,11 @@ declare namespace Eps {
 		tradeSettings?: string;
 
 		/**
+		 * 交易建议
+		 */
+		tradeAdvice?: string;
+
+		/**
 		 * 创建时间
 		 */
 		createTime?: string;
