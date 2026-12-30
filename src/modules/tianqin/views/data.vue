@@ -52,7 +52,7 @@
 			<cl-filter :label="$t('状态')">
 				<cl-select v-model="status" :options="options.status" prop="status" :width="120" />
 			</cl-filter>
-			<cl-filter :label="$t('关注状态')">
+			<cl-filter :label="$t('关注')">
 				<cl-select
 					v-model="isFollow"
 					:options="options.follow"
@@ -75,24 +75,28 @@
 		<cl-upsert ref="Upsert" />
 	</cl-crud>
 
+	<!-- 复盘弹窗：编辑品种设置、生成交易建议，避免与 cl-upsert 冲突 -->
 	<el-dialog
-		v-model="remarkVisible"
-		:title="remarkTitle"
-		width="600px"
+		v-model="reviewVisible"
+		:title="reviewTitle"
+		class="review-dialog"
+		width="1000px"
 		:close-on-click-modal="false"
 		destroy-on-close
 	>
-		<el-input
-			v-model="remarkText"
-			type="textarea"
-			:rows="5"
-			placeholder="备注：今天为什么这么判 / 执行情况 / 持仓量（OI）变化…"
-		/>
+		<trade-settings-panel v-model="reviewSettings" />
 		<template #footer>
-			<el-button @click="remarkVisible = false">{{ $t('取消') }}</el-button>
-			<el-button type="primary" :loading="remarkSaving" @click="onRemarkSubmit">
-				{{ $t('确定') }}
-			</el-button>
+			<div class="review-footer">
+				<el-button type="danger" plain @click="reviewSettings = ''">
+					清空设置（复位）
+				</el-button>
+				<div class="review-footer-right">
+					<el-button @click="reviewVisible = false">{{ $t('取消') }}</el-button>
+					<el-button type="primary" :loading="reviewSaving" @click="onReviewSubmit">
+						{{ $t('确定') }}
+					</el-button>
+				</div>
+			</div>
 		</template>
 	</el-dialog>
 </template>
@@ -408,14 +412,14 @@ const Table = useTable({
 					label: t('复盘'),
 					type: 'primary',
 					onClick({ scope }) {
-						Crud.value?.rowEdit(scope.row);
+						onOpenReview(scope.row);
 					}
 				},
 				{
-					label: t('备注'),
+					label: t('编辑'),
 					type: 'primary',
 					onClick({ scope }) {
-						onOpenRemark(scope.row);
+						Crud.value?.rowEdit(scope.row);
 					}
 				}
 			]
@@ -473,15 +477,7 @@ const TradeSettingsPanel = defineComponent({
 		);
 
 		// 监听内部变化，自动保存
-		let skipWatch = false;
-		watch(
-			settings,
-			() => {
-				if (skipWatch) return;
-				save();
-			},
-			{ deep: true }
-		);
+		watch(settings, () => save(), { deep: true });
 
 		const dir = computed(() => {
 			if (settings.ema === 'up') return 'long';
@@ -579,47 +575,33 @@ const TradeSettingsPanel = defineComponent({
 							</li>
 						))}
 					</ul>
-				</div>
 
-				{/* 操作按钮 */}
-				<div class="ts-actions">
+					{/* 入场标记：仅在入场条件成立时显示 */}
 					{evalResult.value.level === 'go' && (
-						<el-button
-							type="primary"
-							size="small"
-							onClick={() => {
-								settings.pos = 1;
-								settings.entryDate = dayjs().format('YYYY-MM-DD');
-								save();
-							}}
-						>
-							标记已入场
-						</el-button>
+						<div class="ts-actions">
+							<el-button
+								type="primary"
+								size="small"
+								onClick={() => {
+									settings.pos = 1;
+									settings.entryDate = dayjs().format('YYYY-MM-DD');
+									save();
+								}}
+							>
+								标记已入场
+							</el-button>
+						</div>
 					)}
-					<el-button
-						type="danger"
-						size="small"
-						onClick={() => {
-							skipWatch = true;
-							Object.assign(settings, blankTradeSettings());
-							nextTick(() => {
-								skipWatch = false;
-								save();
-							});
-						}}
-					>
-						清空设置（复位）
-					</el-button>
 				</div>
 			</div>
 		);
 	}
 });
 
-// cl-upsert
+// cl-upsert：默认编辑弹窗，维护备注与状态
 const Upsert = useUpsert({
 	dialog: {
-		width: '1000px'
+		width: '600px'
 	},
 
 	onOpened(data) {
@@ -634,10 +616,15 @@ const Upsert = useUpsert({
 
 	items: [
 		{
-			prop: 'tradeSettings',
-			label: t('品种设置'),
+			prop: 'remark',
+			label: t('备注'),
 			component: {
-				vm: TradeSettingsPanel
+				name: 'el-input',
+				props: {
+					type: 'textarea',
+					rows: 5,
+					placeholder: '备注：今天为什么这么判 / 执行情况 / 持仓量（OI）变化…'
+				}
 			}
 		},
 		{
@@ -658,19 +645,34 @@ const Upsert = useUpsert({
 				]
 			}
 		}
-	],
+	]
+});
 
-	// 编辑时：直接传给表单，TradeSettingsPanel 会通过 modelValue 恢复
-	onInfo(data, { done }) {
-		done(data);
-	},
+// 复盘弹窗：编辑品种设置并从 tradeSettings 生成交易建议
+const reviewVisible = ref(false);
+const reviewSaving = ref(false);
+const reviewId = ref<any>('');
+const reviewSettings = ref('');
+const reviewTitle = ref('复盘');
 
-	// 保存时：从 tradeSettings JSON 生成交易建议存入 tradeAdvice（备注由独立弹窗维护）
-	onSubmit(data, { next }) {
+function onOpenReview(row: any) {
+	reviewId.value = row.id;
+	reviewSettings.value = row.tradeSettings || '';
+	const name = row.name || '';
+	const code = row.contractCode || '';
+	const title = name && code ? `${name}(${code})` : name || code;
+	reviewTitle.value = title ? `复盘：${title}` : '复盘';
+	reviewVisible.value = true;
+}
+
+async function onReviewSubmit() {
+	if (reviewSaving.value) return;
+	reviewSaving.value = true;
+	try {
 		let advice = '';
-		if (data.tradeSettings) {
+		if (reviewSettings.value) {
 			try {
-				const settings = JSON.parse(data.tradeSettings);
+				const settings = JSON.parse(reviewSettings.value);
 				if (settings && settings.ema) {
 					advice = formatAdvice(settings as TradeSettings);
 				}
@@ -678,41 +680,15 @@ const Upsert = useUpsert({
 				// ignore
 			}
 		}
-		data.tradeAdvice = advice;
-
-		next(data);
-	}
-});
-
-// 独立备注编辑弹窗（只更新 remark 字段，避免与 cl-upsert 冲突）
-const remarkVisible = ref(false);
-const remarkSaving = ref(false);
-const remarkId = ref<any>('');
-const remarkText = ref('');
-const remarkTitle = ref('编辑备注');
-
-function onOpenRemark(row: any) {
-	remarkId.value = row.id;
-	remarkText.value = row.remark || '';
-	const name = row.name || '';
-	const code = row.contractCode || '';
-	const title = name && code ? `${name}(${code})` : name || code;
-	remarkTitle.value = title ? `编辑备注：${title}` : '编辑备注';
-	remarkVisible.value = true;
-}
-
-async function onRemarkSubmit() {
-	if (remarkSaving.value) return;
-	remarkSaving.value = true;
-	try {
 		await service.tianqin.data.update({
-			id: remarkId.value,
-			remark: remarkText.value || ''
+			id: reviewId.value,
+			tradeSettings: reviewSettings.value,
+			tradeAdvice: advice
 		});
-		remarkVisible.value = false;
+		reviewVisible.value = false;
 		Crud.value?.refresh();
 	} finally {
-		remarkSaving.value = false;
+		reviewSaving.value = false;
 	}
 }
 
@@ -823,60 +799,105 @@ async function onToggleFollow(row: any) {
 	border-radius: calc(var(--el-border-radius-base) - 1px);
 }
 
-/* 品种设置面板 */
-.trade-settings-panel {
-	border: 1px solid var(--el-border-color);
-	border-radius: 12px;
-	overflow: hidden;
+/* 复盘弹窗 */
+.review-dialog .el-dialog__header {
+	padding: 18px 22px 14px;
+	border-bottom: 1px solid var(--el-border-color-lighter);
 }
 
+.review-dialog .el-dialog__title {
+	font-size: 16px;
+	font-weight: 600;
+}
+
+.review-dialog .el-dialog__body {
+	padding: 18px 22px 6px;
+}
+
+.review-dialog .el-dialog__footer {
+	padding: 12px 22px 18px;
+	border-top: 1px solid var(--el-border-color-lighter);
+}
+
+.review-footer {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.review-footer-right {
+	display: flex;
+	gap: 8px;
+}
+
+/* 品种设置面板 */
 .ts-steps {
 	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(246px, 1fr));
-	gap: 0;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 12px;
+}
+
+@media (max-width: 900px) {
+	.ts-steps {
+		grid-template-columns: 1fr;
+	}
 }
 
 .ts-step {
-	padding: 14px 16px;
-	border-right: 1px solid var(--el-border-color);
-	border-bottom: 1px solid var(--el-border-color);
-}
-
-.ts-step:last-child {
-	border-right: 0;
+	display: flex;
+	flex-direction: column;
+	padding: 14px 16px 12px;
+	border: 1px solid var(--el-border-color-lighter);
+	border-radius: 10px;
+	background: var(--el-fill-color-blank);
 }
 
 .ts-step h3 {
-	font-size: 12.5px;
+	font-size: 13px;
 	font-weight: 600;
-	margin: 0 0 0;
+	margin: 0 0 8px;
+	padding-bottom: 10px;
+	border-bottom: 1px solid var(--el-border-color-lighter);
 	display: flex;
 	align-items: center;
-	gap: 7px;
+	gap: 8px;
+	color: var(--el-text-color-primary);
 }
 
 .ts-step h3 i {
 	font-style: normal;
-	width: 18px;
-	height: 18px;
+	width: 20px;
+	height: 20px;
 	border-radius: 6px;
-	background: var(--el-fill-color-light);
-	border: 1px solid var(--el-border-color);
+	background: var(--el-color-primary-light-9);
+	border: 1px solid var(--el-color-primary-light-7);
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
 	font-size: 11px;
-	color: var(--el-text-color-secondary);
+	font-weight: 600;
+	color: var(--el-color-primary);
 	flex: 0 0 auto;
 }
 
 .ts-opt {
 	display: flex;
-	align-items: flex-start;
+	align-items: center;
 	gap: 8px;
-	padding: 0 0;
+	padding: 7px 8px;
+	margin: 2px -8px;
+	border-radius: 6px;
 	font-size: 13px;
 	cursor: pointer;
+	transition: background 0.15s ease;
+}
+
+.ts-opt:hover {
+	background: var(--el-fill-color-light);
+}
+
+.ts-opt:has(.is-checked) {
+	background: var(--el-color-primary-light-9);
 }
 
 .ts-opt .el-checkbox {
@@ -891,47 +912,50 @@ async function onToggleFollow(row: any) {
 	color: var(--el-text-color-primary);
 }
 
-.ts-opt .ts-tick {
+.ts-opt:has(.is-checked) > span {
+	color: var(--el-color-primary);
+	font-weight: 500;
+}
+
+.ts-opt .ts-tick,
+.ts-opt:has(.is-checked) > span .ts-tick {
 	color: var(--el-text-color-secondary);
 	font-size: 11.5px;
-}
-
-.ts-field {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	margin: 6px 0;
-	font-size: 13px;
-}
-
-.ts-field label {
-	color: var(--el-text-color-secondary);
-	flex: 0 0 auto;
-}
-
-.ts-field .el-input {
-	flex: 1;
-	min-width: 0;
+	font-weight: 400;
 }
 
 .ts-hint {
 	color: var(--el-text-color-placeholder);
 	font-size: 11.5px;
-	margin: 6px 0 0;
-	line-height: 1.5;
-}
-
-.ts-sub-label {
-	font-size: 12px;
-	color: var(--el-text-color-placeholder);
-	margin-bottom: 4px;
+	line-height: 1.6;
+	margin: auto 0 0;
+	padding-top: 12px;
 }
 
 /* 操作建议 */
 .ts-advice {
-	padding: 14px 16px 16px;
+	margin-top: 12px;
+	padding: 14px 18px;
+	border: 1px solid var(--el-border-color-lighter);
+	border-left: 3px solid var(--el-color-info);
+	border-radius: 10px;
 	background: var(--el-fill-color-lighter);
-	border-top: 1px solid var(--el-border-color);
+}
+
+.ts-advice.lv-wait {
+	border-left-color: #e6a23c;
+}
+.ts-advice.lv-ready {
+	border-left-color: #409eff;
+}
+.ts-advice.lv-go {
+	border-left-color: #67c23a;
+}
+.ts-advice.lv-hold {
+	border-left-color: #8b7cf6;
+}
+.ts-advice.lv-stop {
+	border-left-color: #909399;
 }
 
 .ts-adv-head {
@@ -940,7 +964,7 @@ async function onToggleFollow(row: any) {
 	gap: 10px;
 	font-size: 14px;
 	font-weight: 600;
-	margin-bottom: 10px;
+	margin-bottom: 8px;
 }
 
 .ts-adv-head .ts-dot {
@@ -1010,7 +1034,8 @@ async function onToggleFollow(row: any) {
 }
 
 .ts-adv-notes li {
-	padding: 0 0;
+	padding: 3px 0;
+	line-height: 1.6;
 	color: var(--el-text-color-secondary);
 }
 
@@ -1026,16 +1051,9 @@ async function onToggleFollow(row: any) {
 	color: var(--el-color-danger);
 }
 
-.ts-adv-actions {
-	margin-top: 12px;
-	display: flex;
-	gap: 8px;
-	justify-content: flex-end;
-}
-
 .ts-actions {
 	display: flex;
 	justify-content: flex-end;
-	padding: 0 16px 14px;
+	padding: 10px 0 0;
 }
 </style>
