@@ -874,6 +874,11 @@ declare namespace Eps {
 		remark?: string;
 
 		/**
+		 * 是否关注（0/1）
+		 */
+		isFollow?: number;
+
+		/**
 		 * 行情最新时间
 		 */
 		marketTime?: string;

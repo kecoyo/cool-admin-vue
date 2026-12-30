@@ -52,6 +52,14 @@
 			<cl-filter :label="$t('状态')">
 				<cl-select v-model="status" :options="options.status" prop="status" :width="120" />
 			</cl-filter>
+			<cl-filter :label="$t('关注状态')">
+				<cl-select
+					v-model="isFollow"
+					:options="options.follow"
+					prop="isFollow"
+					:width="120"
+				/>
+			</cl-filter>
 			<!-- <cl-search-key :placeholder="$t('搜索名称、keyName')" /> -->
 		</cl-row>
 
@@ -66,6 +74,27 @@
 
 		<cl-upsert ref="Upsert" />
 	</cl-crud>
+
+	<el-dialog
+		v-model="remarkVisible"
+		:title="remarkTitle"
+		width="600px"
+		:close-on-click-modal="false"
+		destroy-on-close
+	>
+		<el-input
+			v-model="remarkText"
+			type="textarea"
+			:rows="5"
+			placeholder="备注：今天为什么这么判 / 执行情况 / 持仓量（OI）变化…"
+		/>
+		<template #footer>
+			<el-button @click="remarkVisible = false">{{ $t('取消') }}</el-button>
+			<el-button type="primary" :loading="remarkSaving" @click="onRemarkSubmit">
+				{{ $t('确定') }}
+			</el-button>
+		</template>
+	</el-dialog>
 </template>
 
 <script lang="tsx" setup>
@@ -108,7 +137,11 @@ const { t } = useI18n();
 const options = reactive({
 	trendDirection: longShortDict.map(({ type, ...rest }) => rest),
 	trendState: trendStateDict.map(({ type, ...rest }) => rest),
-	status: statusOptions
+	status: statusOptions,
+	follow: [
+		{ label: '已关注', value: 1 },
+		{ label: '未关注', value: 0 }
+	]
 });
 
 // 参数
@@ -118,6 +151,7 @@ const dayTrendDirection = ref('多头');
 const dayTrendState = ref('');
 const hourTrendDirection = ref('多头');
 const status = ref(1);
+const isFollow = ref('');
 
 // 启动更新任务
 const { tasking, onStartTask } = useStartTask(() =>
@@ -135,7 +169,8 @@ const Crud = useCrud({
 			dayTrendDirection: dayTrendDirection.value,
 			dayTrendState: dayTrendState.value,
 			hourTrendDirection: hourTrendDirection.value,
-			status: status.value
+			status: status.value,
+			isFollow: isFollow.value
 		});
 	}
 });
@@ -149,7 +184,8 @@ useFilterCache(
 		dayTrendDirection,
 		dayTrendState,
 		hourTrendDirection,
-		status
+		status,
+		isFollow
 	},
 	() => {
 		nextTick(() => Crud.value?.refresh({ size: 100 }));
@@ -158,6 +194,10 @@ useFilterCache(
 
 // 自动刷新（每5分钟）
 useAutoRefresh(() => Crud.value?.refresh());
+
+// 关注爱心图标路径（Element Plus 无内置爱心，两态共用保证尺寸一致）
+const HEART_PATH =
+	'M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54z';
 
 // cl-table
 const Table = useTable({
@@ -171,13 +211,36 @@ const Table = useTable({
 		},
 		{
 			label: t('主力合约'),
-			minWidth: 150,
+			minWidth: 180,
 			align: 'left',
 			render: (row, column, value, index) => {
+				const followed = !!row.isFollow;
 				return (
-					<div>
-						<el-text>{row.name}</el-text>
-						<el-text type="info">({row.contractCode})</el-text>
+					<div class="follow-cell">
+						<span class="follow-name">
+							<el-text>{row.name}</el-text>
+							<el-text type="info">({row.contractCode})</el-text>
+						</span>
+						<button
+							type="button"
+							class={['follow-btn', followed ? 'is-followed' : '']}
+							title={followed ? '取消关注' : '关注'}
+							onClick={(e: MouseEvent) => {
+								e.stopPropagation();
+								onToggleFollow(row);
+							}}
+						>
+							<svg
+								width="15"
+								height="15"
+								viewBox="0 0 24 24"
+								fill={followed ? 'currentColor' : 'none'}
+								stroke="currentColor"
+								stroke-width="1.8"
+							>
+								<path d={HEART_PATH} />
+							</svg>
+						</button>
 					</div>
 				);
 			},
@@ -305,6 +368,18 @@ const Table = useTable({
 			sortable: 'desc'
 		},
 		{
+			label: t('备注'),
+			prop: 'remark',
+			minWidth: 190,
+			component: {
+				name: 'cl-code-json',
+				props: {
+					popover: true
+				}
+			},
+			sortable: 'desc'
+		},
+		{
 			label: t('周趋势'),
 			prop: 'weekTrendDirection',
 			minWidth: 100,
@@ -327,8 +402,23 @@ const Table = useTable({
 		},
 		{
 			type: 'op',
-			width: 100,
-			buttons: ['edit']
+			width: 130,
+			buttons: [
+				{
+					label: t('复盘'),
+					type: 'primary',
+					onClick({ scope }) {
+						Crud.value?.rowEdit(scope.row);
+					}
+				},
+				{
+					label: t('备注'),
+					type: 'primary',
+					onClick({ scope }) {
+						onOpenRemark(scope.row);
+					}
+				}
+			]
 		}
 	]
 });
@@ -491,16 +581,6 @@ const TradeSettingsPanel = defineComponent({
 					</ul>
 				</div>
 
-				{/* 备注 */}
-				<div class="ts-noterow">
-					<el-input
-						v-model={settings.note}
-						placeholder="备注：今天为什么这么判 / 执行情况 / 持仓量（OI）变化…"
-						type="textarea"
-						rows={2}
-					/>
-				</div>
-
 				{/* 操作按钮 */}
 				<div class="ts-actions">
 					{evalResult.value.level === 'go' && (
@@ -543,11 +623,11 @@ const Upsert = useUpsert({
 	},
 
 	onOpened(data) {
-		// 在标题栏显示合约代码和合约名称
+		// 标题与列表「主力合约」一致：品种名称(合约代码)，仅文字
+		const name = data?.name || '';
 		const code = data?.contractCode || '';
-		const name = data?.contractName || '';
-		if (code || name) {
-			const title = name && code ? `${name}（${code}）` : name || code;
+		if (name || code) {
+			const title = name && code ? `${name}(${code})` : name || code;
 			Upsert.value?.setConfig('dialog.title', title);
 		}
 	},
@@ -585,29 +665,156 @@ const Upsert = useUpsert({
 		done(data);
 	},
 
-	// 保存时：从 tradeSettings JSON 生成交易建议存入 tradeAdvice，编辑框备注同步存入 remark
+	// 保存时：从 tradeSettings JSON 生成交易建议存入 tradeAdvice（备注由独立弹窗维护）
 	onSubmit(data, { next }) {
 		let advice = '';
-		let note = '';
 		if (data.tradeSettings) {
 			try {
 				const settings = JSON.parse(data.tradeSettings);
 				if (settings && settings.ema) {
 					advice = formatAdvice(settings as TradeSettings);
-					note = settings.note || '';
 				}
 			} catch {
 				// ignore
 			}
 		}
 		data.tradeAdvice = advice;
-		data.remark = note;
 
 		next(data);
 	}
 });
+
+// 独立备注编辑弹窗（只更新 remark 字段，避免与 cl-upsert 冲突）
+const remarkVisible = ref(false);
+const remarkSaving = ref(false);
+const remarkId = ref<any>('');
+const remarkText = ref('');
+const remarkTitle = ref('编辑备注');
+
+function onOpenRemark(row: any) {
+	remarkId.value = row.id;
+	remarkText.value = row.remark || '';
+	const name = row.name || '';
+	const code = row.contractCode || '';
+	const title = name && code ? `${name}(${code})` : name || code;
+	remarkTitle.value = title ? `编辑备注：${title}` : '编辑备注';
+	remarkVisible.value = true;
+}
+
+async function onRemarkSubmit() {
+	if (remarkSaving.value) return;
+	remarkSaving.value = true;
+	try {
+		await service.tianqin.data.update({
+			id: remarkId.value,
+			remark: remarkText.value || ''
+		});
+		remarkVisible.value = false;
+		Crud.value?.refresh();
+	} finally {
+		remarkSaving.value = false;
+	}
+}
+
+// 关注/取消关注（乐观更新，失败回滚）
+const followPending = new Set<any>();
+
+async function onToggleFollow(row: any) {
+	if (followPending.has(row.id)) return;
+	followPending.add(row.id);
+	const prev = row.isFollow ? 1 : 0;
+	const next = prev ? 0 : 1;
+	row.isFollow = next;
+	try {
+		await service.tianqin.data.update({ id: row.id, isFollow: next });
+		if (isFollow.value !== '') {
+			Crud.value?.refresh();
+		}
+	} catch {
+		row.isFollow = prev;
+	} finally {
+		followPending.delete(row.id);
+	}
+}
 </script>
 <style lang="css">
+/* 主力合约后的关注图标：固定到列右侧同一位置，未关注仅行悬停显示，已关注常亮 */
+.data-table .follow-cell {
+	display: flex;
+	align-items: center;
+	width: 100%;
+	gap: 6px;
+}
+
+.data-table .follow-name {
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	flex: 1;
+	min-width: 0;
+	white-space: nowrap;
+	overflow: hidden;
+}
+
+.data-table .follow-btn {
+	flex: 0 0 21px;
+	width: 21px;
+	height: 21px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	cursor: pointer;
+	color: var(--el-text-color-placeholder);
+	opacity: 0;
+	visibility: hidden;
+	transition:
+		transform 0.15s ease,
+		color 0.15s ease;
+}
+
+.data-table .follow-btn svg {
+	display: block;
+}
+
+.data-table .follow-btn.is-followed {
+	color: #ff9800;
+}
+
+.data-table .follow-btn:hover {
+	transform: scale(1.15);
+}
+
+.data-table .follow-btn.is-followed:hover {
+	color: #f57c00;
+}
+
+.data-table .el-table__body tr:hover .follow-btn,
+.data-table .el-table__body tr.hover-row .follow-btn,
+.data-table .follow-btn.is-followed {
+	opacity: 1;
+	visibility: visible;
+}
+
+.data-table .cl-table__op {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	white-space: nowrap;
+}
+
+.data-table .cl-table__op .el-button {
+	white-space: nowrap;
+	flex-shrink: 0;
+}
+
+.data-table .cl-table__op .el-button + .el-button {
+	margin-left: 0;
+}
+
 .data-table .cl-table__op .el-button.is-text {
 	--el-button-size: 24px;
 	height: var(--el-button-size);
@@ -824,12 +1031,6 @@ const Upsert = useUpsert({
 	display: flex;
 	gap: 8px;
 	justify-content: flex-end;
-}
-
-/* 备注 */
-.ts-noterow {
-	padding: 10px 16px;
-	border-top: 1px solid var(--el-border-color);
 }
 
 .ts-actions {
